@@ -1,0 +1,44 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check project installs from the clean checkout
+        if: runner.os == 'Linux'
+        env:
+          DISABLE_TELEMETRY: '1'
+        run: |
+          for agent in codex claude-code gemini-cli antigravity cursor; do
+            cd "$(mktemp -d)"
+            npx --yes skills@1.11.0 add "$GITHUB_WORKSPACE" --skill web-asset-extractor -a "$agent" --copy -y
+            root=.agents
+            if [ "$agent" = claude-code ]; then root=.claude; fi
+            cd "$root/skills/web-asset-extractor"
+            test -f SKILL.md
+            node scripts/extract.mjs --help
+            if [ "$agent" = codex ]; then
+              npm ci --ignore-scripts
+              npm test
+            fi
+          done
+      - run: npm test
+      - run: npm ci --ignore-scripts
+      - id: firefox
+        run: npx playwright install --with-deps firefox
+      - run: npm run test:browser
+      - run: npm run test:cli
+        if: ${{ !cancelled() && steps.firefox.outcome == 'success' }}

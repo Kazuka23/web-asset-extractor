@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Asset Extractor"
+  short_description: "Capture web artwork, fonts and visual catalogs"
+  default_prompt: "Use $web-asset-extractor to extract and verify visual assets from a public webpage using Playwright."

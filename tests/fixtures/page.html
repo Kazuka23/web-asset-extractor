@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>fixture-private-title</title>
+<style>
+  body { margin: 0 }
+  section { height: 110vh }
+  svg { --ink: #eb5833 }
+</style>
+<section>
+  <h1>Test landscape</h1>
+  <img alt="fixture-private-label" src="/mark.svg?token=fixture-private-query">
+  <img alt="logo" src="/copy.svg">
+  <img alt="missing" src="/missing.svg">
+  <picture><source media="(min-width: 5000px)" srcset="/wide.svg 5000w"><img alt="" src="/copy.svg"></picture>
+  <button onclick="document.querySelector('aside').hidden=false">Details</button>
+  <aside hidden><img alt="" src="/invalid.svg"></aside>
+</section>
+<section>
+  <h2>Shapes</h2>
+  <svg width="50" height="60" viewBox="0 0 50 60"><path fill="var(--ink)" d="M2 3h42v45H2Z"/></svg>
+</section>
+</html>
