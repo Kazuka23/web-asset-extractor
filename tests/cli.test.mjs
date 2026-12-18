@@ -62,6 +62,7 @@ test(
     const options = ['--sections', '0', '--steps', '1', '--wait', '50']
     const full = 'both views'
     const { stdout, stderr } = await run('extract', url, full, ...options, '--browser-only')
+    assert.ok(stdout.includes(fs.realpathSync(path.join(dir, full))))
     assert.doesNotMatch(stdout + stderr, /fixture-private|127\.0\.0\.1/)
     const manifest = JSON.parse(read(full, 'manifest.json'))
     assert.equal(manifest.browser, 'firefox')

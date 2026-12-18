@@ -83,6 +83,8 @@ test('download guard checks canonical origins, credentials and redirects', async
   for (const url of [
     site + '.other/x',
     site + '/?access_token=x',
+    site + '/?access_key=x',
+    site + '/?privateKey=x',
     'https://a:b@example.invalid/',
     'file:///x',
   ]) {

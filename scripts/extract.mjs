@@ -109,6 +109,7 @@ async function main(args) {
     fs.mkdirSync(path.dirname(cfg.out), { recursive: true, mode: 0o700 })
     fs.mkdirSync(cfg.out, { mode: 0o700 })
     process.chdir(cfg.out)
+    console.log('Output directory:', fs.realpathSync('.').replace(/[\x00-\x1f\x7f]/g, '?'))
     fs.mkdirSync('screenshots')
     for (const [name, width, height] of [
       ['desktop', 1440, 960],
@@ -132,9 +133,14 @@ async function main(args) {
           skipped,
           signal: controller.signal,
         })
-        if (!run.shots.length && run.stopped) throw new CaptureError(run.stopReason)
-        if (!run.shots.length)
-          throw new CaptureError('No screenshots. Enable sections or check the height limit.')
+        if (!run.shots.length) {
+          if (!run.assets.length)
+            throw new CaptureError(
+              run.stopReason || 'No screenshots. Enable sections or check the height limit.',
+            )
+          run.warnings.push('No screenshots saved. Review available media separately.')
+          partial = true
+        }
         skipped.push(...run.failures.map((f) => f.url).filter(Boolean))
         ingest(run, map, alias)
         runs.push(run)
@@ -164,9 +170,12 @@ async function main(args) {
     try {
       const page = await check.newPage()
       const assets = await persist(map, (items) => validate(page, items), rejected)
+      if (!assets.length && !runs.some((run) => run.shots.length))
+        throw new CaptureError('No screenshots or decodable media available.')
       publish({
         url: alias(cfg.url),
         browser: cfg.browser,
+        partial,
         created: new Date().toISOString(),
         runs,
         assets,

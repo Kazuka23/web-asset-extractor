@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { aliases } from './safety.mjs'
+import { assessAssets, variantKey } from './quality.mjs'
 export const hash = (b) => createHash('sha256').update(b).digest('hex')
 function identify(b) {
   const sig = b.toString('latin1', 0, 4)
@@ -28,7 +29,8 @@ function role(format, url, uses) {
   const s = (filename + ' ' + uses.map((u) => u.label + ' ' + u.kind).join(' '))
     .toLowerCase()
     .replace(/[_-]/g, ' ')
-  if (/logo|wordmark|brandmark/.test(s)) return 'logo'
+  if (/\blogo\b|wordmark|brandmark/.test(s)) return 'logo'
+  if (uses.some((u) => u.kind === 'icon')) return 'icon candidate'
   if (/mascot|character|avatar|travell?er|person|portrait|protagonist/.test(s))
     return 'character candidate'
   if (/decoration|ornament|confetti|divider|sparkle|flourish|pattern/.test(s)) return 'decoration'
@@ -52,6 +54,7 @@ export function ingest(run, map, alias = aliases()) {
     const source = {
       view: run.name,
       url: alias(url),
+      sizeKey: variantKey(url, alias),
       via,
       uses: uses.map(({ kind, box }) => ({ kind, box })),
       parent,
@@ -116,6 +119,7 @@ export async function persist(map, check, failures) {
     for (const [i, r] of batch.entries()) {
       const v = verified[i]
       if (v.error) {
+        for (const source of r.sources) delete source.sizeKey
         failures.push({ sources: r.sources, reason: v.error, sha256: r.sha256 })
         continue
       }
@@ -142,5 +146,6 @@ export async function persist(map, check, failures) {
     size += r.bytes
   }
   await flush()
+  assessAssets(rows)
   return rows.sort((a, b) => a.role.localeCompare(b.role) || b.bytes - a.bytes)
 }

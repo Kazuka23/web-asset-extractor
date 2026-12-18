@@ -110,7 +110,9 @@ test('offline pipeline preserves exact bytes, omits secrets and detects corrupti
   assert.deepEqual(fs.readFileSync(assets[0].file), svg)
   assert.deepEqual(assets[0].sources[0].uses[0].box, [0, 0, 64, 48])
   publish({ url: alias(config.url), runs: [run], assets, rejected })
+  assert.equal(run.shots[0].quality, undefined)
   assert.equal(check().status, 0)
+  assert.doesNotMatch(fs.readFileSync('catalog.html', 'utf8'), /href="assets\/svg\//)
   for (const file of ['manifest.json', 'manifest.csv', 'unavailable.json', 'catalog.html']) {
     const content = fs.readFileSync(file, 'utf8')
     assert.doesNotMatch(content, /private-|example\.invalid/)
@@ -137,6 +139,22 @@ test('challenge, denial and failed navigation do not create evidence', async (t)
     await assert.rejects(capture(fixturePage({ status }), config), new RegExp('HTTP ' + status))
   await assert.rejects(capture(fixturePage({ challenge: true }), config), /challenge/)
   assert.deepEqual(fs.readdirSync('screenshots'), [])
+})
+
+test('redirects never expand secondary request scope', async (t) => {
+  tempCapture(t)
+  const page = fixturePage()
+  page.url = () => 'http://127.0.0.1/'
+  const evaluate = page.evaluate
+  page.evaluate = async (fn, data) => {
+    const dom = await evaluate(fn, data)
+    if (data) dom.rows = [{ url: page.url() + 'internal.png', uses: [] }]
+    return dom
+  }
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response(svg))
+  const run = await capture(page, { ...config, declared: true })
+  assert.equal(fetchMock.mock.callCount(), 0)
+  assert.ok(run.failures.some((f) => f.reason === 'Unfetched external origin'))
 })
 
 test('denied navigation drains response readers and detaches only capture listeners', async () => {

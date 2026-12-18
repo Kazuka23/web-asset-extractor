@@ -8,7 +8,7 @@
     "node": ">=20.3.0"
   },
   "scripts": {
-    "test": "node --test tests/unit.test.mjs tests/pipeline.test.mjs",
+    "test": "node --test tests/unit.test.mjs tests/pipeline.test.mjs tests/quality.test.mjs",
     "test:browser": "node --test tests/browser.test.mjs",
     "test:cli": "node --test tests/cli.test.mjs"
   },

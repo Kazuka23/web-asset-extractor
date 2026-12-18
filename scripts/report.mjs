@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { hash } from './assets.mjs'
+import { solidPNG } from './quality.mjs'
 import { fileURLToPath } from 'node:url'
 const esc = (s) =>
   String(s ?? '')
@@ -37,6 +38,7 @@ function table(m) {
         'URLs',
         'parents',
         'sha256',
+        ...(m.qualityChecked ? ['quality / notes', 'variant group'] : []),
       ]),
       ...m.assets.map((a) => {
         const join = (k) => [...new Set(a.sources.map((s) => s[k]).filter(Boolean))].join(' | ')
@@ -53,6 +55,7 @@ function table(m) {
           join('url'),
           join('parent'),
           a.sha256,
+          ...(m.qualityChecked ? [a.note, a.variantGroup] : []),
         ])
       }),
     ].join('\r\n') + '\r\n'
@@ -67,14 +70,28 @@ function findings(m) {
   ]
 }
 export function publish(m) {
-  const issues = findings(m)
+  m.qualityChecked = true
+  const seen = new Map()
   const shots = m.runs.flatMap((r) => r.shots)
-  for (const s of shots) {
-    const b = fs.readFileSync(s.path)
-    if (b.toString('hex', 0, 8) !== '89504e470d0a1a0a' || !b.readUInt32BE(16) || !b.readUInt32BE(20))
-      throw Error('Invalid screenshot ' + s.path)
-    Object.assign(s, { width: b.readUInt32BE(16), height: b.readUInt32BE(20), sha256: hash(b) })
-  }
+  for (const run of m.runs)
+    for (const s of run.shots) {
+      const b = fs.readFileSync(s.path)
+      if (b.toString('hex', 0, 8) !== '89504e470d0a1a0a' || !b.readUInt32BE(16) || !b.readUInt32BE(20))
+        throw Error('Invalid screenshot ' + s.path)
+      Object.assign(s, { width: b.readUInt32BE(16), height: b.readUInt32BE(20), sha256: hash(b) })
+      const previous = seen.get(s.sha256)
+      const blank = previous ? previous.blank : solidPNG(b)
+      const notes = []
+      if (blank) notes.push('Possibly blank (uniform color)')
+      if (blank === undefined) notes.push('Blank check unavailable')
+      if (previous) notes.push('Identical to ' + previous.path)
+      else seen.set(s.sha256, { blank, path: s.path })
+      if (notes.length) {
+        s.quality = notes.join(' · ')
+        run.warnings.push(s.path + ' · ' + s.quality)
+      }
+    }
+  const issues = findings(m)
   m.license = 'Reference use only. Check the source license before reuse or distribution.'
   m.schemaVersion = 1
   const create = { flag: 'wx', mode: 0o600 }
@@ -88,6 +105,10 @@ function catalogHTML(m, shots, issues) {
   const html =
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\' data:; style-src \'unsafe-inline\'; base-uri \'none\'"><title>Visual catalog</title>' +
     '<style>body{max-width:1200px;margin:auto;padding:2rem;font:16px/1.5 system-ui;color:#162936;background:#f8fafb}a{color:#115772}section{display:grid;grid-template-columns:repeat(auto-fill,minmax(216px,1fr));gap:16px}article{background:white;padding:12px;border:1px solid #ccd9de;overflow-wrap:anywhere}img{display:block;width:100%;height:175px;object-fit:contain;background:repeating-conic-gradient(#cbd3dc 0 25%,#f1f4f6 0 50%) 0/20px 20px}img.page{object-fit:cover;object-position:top}small{display:block;color:#526879}h1{overflow-wrap:anywhere}</style>' +
+    (m.qualityChecked ? '<style>img:not(.page){object-fit:scale-down}</style>' : '') +
+    (m.qualityChecked && m.partial
+      ? '<p>Partial capture. Check the findings before using these files.</p>'
+      : '') +
     '<h1>' +
     esc(m.runs[0].title || m.url) +
     '</h1><p>' +
@@ -117,6 +138,7 @@ function catalogHTML(m, shots, issues) {
           s.width +
           ' × ' +
           s.height +
+          (s.quality ? ' · ' + esc(s.quality) : '') +
           '</small></article>',
       )
       .join('') +
@@ -131,14 +153,16 @@ function catalogHTML(m, shots, issues) {
             .filter((a) => a.role === role)
             .map(
               (a) =>
-                '<article><a download href="' +
+                (m.qualityChecked && a.format === 'svg'
+                  ? '<article><span data-file="'
+                  : '<article><a download href="') +
                 a.file +
                 '">' +
                 (role === 'font' || a.note === 'Hidden symbol definitions'
                   ? ''
                   : '<img loading="lazy" alt="" src="' + (a.preview || a.file) + '">') +
                 esc(label(a)) +
-                '</a><small>' +
+                (m.qualityChecked && a.format === 'svg' ? '</span><small>' : '</a><small>') +
                 esc(a.format + ' ' + dimensions(a)) +
                 ' · ' +
                 a.bytes +
@@ -169,7 +193,7 @@ function localFile(file, encoding) {
 function verify() {
   const m = JSON.parse(localFile('manifest.json', 'utf8'))
   const shots = m.runs.flatMap((r) => r.shots)
-  if (!shots.length) throw Error('No screenshots')
+  if (!shots.length && !(m.partial && m.assets.length)) throw Error('No screenshots or verified assets')
   const issues = JSON.parse(localFile('unavailable.json', 'utf8'))
   if (JSON.stringify(issues) !== JSON.stringify(findings(m))) throw Error('Findings disagree')
   if (localFile('manifest.csv', 'utf8') !== table(m)) throw Error('CSV and JSON disagree')
@@ -204,7 +228,8 @@ function verify() {
     issues.length,
   )
   const notes = m.assets.filter((a) => a.note).length
-  if (notes) console.log(notes, 'SVGs with dependency or sprite notes. See catalog.')
+  if (notes) console.log(notes, 'assets with quality or dependency notes. See catalog.')
+  if (m.partial) console.warn('Partial capture. Review unavailable.json.')
   if (!m.assets.length) {
     console.error('No decodable media found. Inspect screenshots and unavailable.json.')
     process.exitCode = 2

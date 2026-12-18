@@ -11,7 +11,7 @@ export function web(input) {
     throw new CaptureError('Use a public HTTP(S) URL without credentials.')
   for (const key of url.searchParams.keys()) {
     if (
-      /token|credential|password|passwd|auth|cookie|session|secret|signature|api[-_]?key|^sig$|^key$|^code$/i.test(
+      /token|credential|password|passwd|auth|cookie|session|secret|signature|(?:api|access|private)[-_]?key|^sig$|^key$|^code$/i.test(
         key,
       )
     )

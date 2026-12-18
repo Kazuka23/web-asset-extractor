@@ -148,7 +148,9 @@ export default async function capture(page, cfg) {
     warnings: [...new Set([...warnings, ...(dom?.issues ?? [])])],
   }
 
-  async function collect({ origin, dom }) {
+  async function collect({ dom }) {
+    // Browser redirects do not authorize extra HTTP requests to a new origin.
+    const origin = new URL(cfg.url).origin
     const decode = (s) => {
       const i = s.indexOf(',')
       if (i < 0) throw Error('Malformed data URL')
@@ -559,5 +561,5 @@ async function inspectPage(page, cfg, warnings, checkActive, shots) {
       a.label,
     )
   }
-  return { response, origin, dom, url: page.url() }
+  return { response, dom, url: page.url() }
 }
