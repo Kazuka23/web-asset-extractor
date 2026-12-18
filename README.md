@@ -1,26 +1,24 @@
 # Web Asset Extractor
 
+[![CI status](https://github.com/Kazuka23/web-asset-extractor/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Kazuka23/web-asset-extractor/actions/workflows/test.yml)
+
 Web Asset Extractor is an [Agent Skill](https://agentskills.io/specification) for inventorying the visual assets of an authorized public webpage. It captures desktop and mobile screenshots, finds browser-delivered and declared media, decodes images and fonts, and builds an offline catalog. Files are deduplicated by SHA-256.
 
 ## Install the skill
 
 Use a maintained Node.js release (22.20+ for the [skills CLI](https://github.com/vercel-labs/skills)), npm with npx, and Git for remote installs. The extractor requires Node.js 20.3 or newer. A compatible agent needs permission to run local scripts, write private output and access the requested page.
 
-For a project install from the release ZIP, extract the folder beside your project. From the project directory, choose one target below. Local installs can include ignored files. Use the clean release folder, free of dependencies, private files and previous captures.
+Run the command for your agent from your project directory, then [install Playwright locally](#install-playwright-locally).
 
 | Agent | Project installation | How to request a capture |
 | --- | --- | --- |
-| Codex | `npx skills add ../web-asset-extractor -a codex --copy` | Name `$web-asset-extractor` in your prompt. |
-| Claude Code | `npx skills add ../web-asset-extractor -a claude-code --copy` | Use `/web-asset-extractor` followed by the request. |
-| Gemini CLI | `npx skills add ../web-asset-extractor -a gemini-cli --copy` | Ask for the skill by name in a project session. |
-| Antigravity | `npx skills add ../web-asset-extractor -a antigravity --copy` | Name the skill in a workspace request. |
-| Cursor | `npx skills add ../web-asset-extractor -a cursor --copy` | Name the skill in Agent chat. |
+| Codex | `npx skills add Kazuka23/web-asset-extractor -a codex --copy` | Name `$web-asset-extractor` in your prompt. |
+| Claude Code | `npx skills add Kazuka23/web-asset-extractor -a claude-code --copy` | Use `/web-asset-extractor` followed by the request. |
+| Gemini CLI | `npx skills add Kazuka23/web-asset-extractor -a gemini-cli --copy` | Ask for the skill by name in a project session. |
+| Antigravity | `npx skills add Kazuka23/web-asset-extractor -a antigravity --copy` | Name the skill in a workspace request. |
+| Cursor | `npx skills add Kazuka23/web-asset-extractor -a cursor --copy` | Name the skill in Agent chat. |
 
-After publication, replace the local source with the repository slug. Replace `OWNER` with the publishing account or organization and select the agent ID from the table.
-
-```sh
-npx skills add OWNER/web-asset-extractor --skill web-asset-extractor -a codex --copy
-```
+To install from the release ZIP, extract the `web-asset-extractor` folder beside your project and replace `Kazuka23/web-asset-extractor` in the command with `../web-asset-extractor`. Use a clean copy because local installs can include ignored files, dependencies and private captures.
 
 For another compatible agent, use its [skills CLI target](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) or copy the complete `web-asset-extractor` folder into its skill discovery directory. Keep the folder name and relative script paths intact. The root `SKILL.md` is the shared entry point. `agents/openai.yaml` is optional Codex interface metadata. The Node.js scripts also run directly.
 
@@ -75,9 +73,9 @@ The webpage executes JavaScript and can contact other hosts. `--origin` only sco
 
 ## Compatibility and limits
 
-**Windows passed all 18 automated tests for v0.1.0** — 16 offline tests, 1 Firefox browser integration test and 1 end-to-end CLI test. Validation on macOS and Linux remains pending.
+[GitHub Actions](https://github.com/Kazuka23/web-asset-extractor/actions/workflows/test.yml) passed all 18 automated tests on **Windows, Ubuntu and macOS** for v0.1.0. The suite covers 16 offline tests, one Firefox browser integration test and one end-to-end CLI test.
 
-Project installation with skills CLI 1.11.0 was verified on Windows for all five supported agents — Codex, Claude Code, Gemini CLI, Antigravity and Cursor. Native execution in agents other than Codex remains unverified.
+**Project installation** was verified with skills CLI 1.11.0 on Windows and Ubuntu for Codex, Claude Code, Gemini CLI, Antigravity and Cursor. These checks install the skill files and run the CLI. **Native execution** in Claude Code, Gemini CLI, Antigravity and Cursor remains unverified.
 
 Firefox is the tested browser. Other browser channels remain unverified. See the [Playwright system requirements](https://playwright.dev/docs/intro#system-requirements) for desktop platforms. Mobile hosts and systems unable to launch sandboxed browser subprocesses are unsupported for live capture. Restricted environments can still verify saved reports.
 
